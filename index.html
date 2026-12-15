@@ -237,6 +237,19 @@
     .public-ip-details p { margin: 0; color: var(--muted); font-size: 14px; }
     .public-ip-details strong { color: inherit; font-weight: 600; }
     .public-ip-note { padding: 0 18px 8px; }
+    .public-ip-search { display: grid; gap: 8px; padding: 16px 18px 0; border-top: 1px solid var(--line); }
+    .public-ip-search-label { color: #435066; font-size: 12px; font-weight: 700; }
+    .public-ip-input {
+      width: 100%;
+      min-width: 0;
+      min-height: 39px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: #59677b;
+      background: #fbfcfe;
+      font: inherit;
+    }
     .json-key { color: #1d4ed8; }
     .json-string { color: #167347; }
     .json-number { color: #a1480a; }
@@ -405,6 +418,8 @@
     [data-theme="dark"] .tool-link[aria-current="page"] { color: #c3d0ff; background: #29385a; }
     [data-theme="dark"] .aes-label, [data-theme="dark"] .md5-label { color: #d7e1ee; }
     [data-theme="dark"] .aes-field, [data-theme="dark"] .md5-field { color: #c3d0e0; background: #141d29; }
+    [data-theme="dark"] .public-ip-search-label { color: #d7e1ee; }
+    [data-theme="dark"] .public-ip-input { color: #c3d0e0; background: #141d29; }
     [data-theme="dark"] .md5-comparison.match { color: #a5e0bb; }
     [data-theme="dark"] .md5-comparison.mismatch { color: #ff9a94; }
     [data-theme="dark"] .diff-removed { color: #ffd9d6; background: #773832; }
@@ -946,7 +961,7 @@
             <div class="panel-heading">
               <div>
                 <div class="panel-title" id="public-ip-title">公開 IP 位址</div>
-                <div class="panel-caption">查詢時會連線至 ipwho.is；該服務會收到你的公開 IP。</div>
+                <div class="panel-caption">查詢時會連線至 ipwho.is；該服務會收到你的連線 IP 和輸入查詢的 IP。</div>
               </div>
               <button class="button" id="public-ip-copy" type="button" disabled>複製</button>
             </div>
@@ -957,8 +972,15 @@
             </div>
             <p class="panel-caption public-ip-note">位置依 IP 推估，可能不精確；VPN 或代理連線可能顯示其出口位置。</p>
             <div class="aes-actions">
-              <button class="button button-primary" id="public-ip-lookup" type="button">查詢</button>
+              <button class="button button-primary" id="public-ip-lookup" type="button">查詢我的 IP</button>
             </div>
+            <form class="public-ip-search" id="public-ip-search-form">
+              <label class="public-ip-search-label" for="public-ip-search-input">輸入 IP 查詢位置（IPv4 或 IPv6）</label>
+              <input class="public-ip-input" id="public-ip-search-input" type="text" inputmode="url" maxlength="45" autocomplete="off" spellcheck="false" placeholder="例如：8.8.8.8" required>
+              <div class="aes-actions">
+                <button class="button" id="public-ip-search-button" type="submit">查詢位置</button>
+              </div>
+            </form>
             <p class="error" id="public-ip-error" role="status" aria-live="polite"></p>
           </section>
         </div>
@@ -1409,6 +1431,9 @@
     }
 
     const publicIpLookupButton = document.getElementById("public-ip-lookup");
+    const publicIpSearchForm = document.getElementById("public-ip-search-form");
+    const publicIpSearchInput = document.getElementById("public-ip-search-input");
+    const publicIpSearchButton = document.getElementById("public-ip-search-button");
     const publicIpCopyButton = document.getElementById("public-ip-copy");
     const publicIpOutput = document.getElementById("public-ip-output");
     const publicIpCountry = document.getElementById("public-ip-country");
@@ -1416,11 +1441,13 @@
     const publicIpError = document.getElementById("public-ip-error");
     let publicIpResult = "";
 
-    publicIpLookupButton.addEventListener("click", async () => {
-      publicIpLookupButton.disabled = true;
+    async function lookupPublicIp(ip, activeButton) {
+      const buttons = [publicIpLookupButton, publicIpSearchButton];
+      buttons.forEach((button) => { button.disabled = true; });
       publicIpCopyButton.disabled = true;
       publicIpCopyButton.textContent = "複製";
-      publicIpLookupButton.textContent = "查詢中…";
+      const buttonText = activeButton.textContent;
+      activeButton.textContent = "查詢中…";
       publicIpError.textContent = "";
       publicIpResult = "";
       publicIpOutput.textContent = "查詢中…";
@@ -1429,7 +1456,7 @@
       publicIpCity.textContent = "查詢中…";
 
       try {
-        const result = await window.lumatekPublicIp.lookup();
+        const result = await window.lumatekPublicIp.lookup(ip);
         publicIpResult = result.ip;
         publicIpOutput.textContent = publicIpResult;
         publicIpCountry.textContent = result.country || "無法判定";
@@ -1449,9 +1476,24 @@
               ? error.message
               : "查詢失敗，請稍後重試。";
       } finally {
-        publicIpLookupButton.disabled = false;
-        publicIpLookupButton.textContent = "查詢";
+        buttons.forEach((button) => { button.disabled = false; });
+        activeButton.textContent = buttonText;
       }
+    }
+
+    publicIpLookupButton.addEventListener("click", () => {
+      lookupPublicIp("", publicIpLookupButton);
+    });
+
+    publicIpSearchForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const ip = publicIpSearchInput.value.trim();
+      if (!ip) {
+        publicIpError.textContent = "請輸入要查詢的 IP 位址。";
+        publicIpSearchInput.focus();
+        return;
+      }
+      lookupPublicIp(ip, publicIpSearchButton);
     });
 
     publicIpCopyButton.addEventListener("click", async () => {

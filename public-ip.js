@@ -1,10 +1,14 @@
 (function (root) {
-  async function lookup(fetchImpl = root.fetch) {
+  async function lookup(ip = "", fetchImpl = root.fetch) {
     const controller = new AbortController();
     const timeout = root.setTimeout(() => controller.abort(), 10000);
+    const requestedIp = ip.trim();
+    const url = requestedIp
+      ? `https://ipwho.is/${encodeURIComponent(requestedIp)}`
+      : "https://ipwho.is/";
 
     try {
-      const response = await fetchImpl("https://ipwho.is/", {
+      const response = await fetchImpl(url, {
         cache: "no-store",
         signal: controller.signal
       });
