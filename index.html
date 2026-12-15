@@ -221,6 +221,22 @@
     }
 
     .output.empty { display: flex; align-items: center; justify-content: center; color: #98a2b3; font-family: inherit; font-size: 13px; white-space: normal; }
+    .public-ip-output {
+      display: flex;
+      min-height: 96px;
+      align-items: center;
+      justify-content: center;
+      overflow-wrap: anywhere;
+      font-size: clamp(24px, 5vw, 38px);
+      font-weight: 700;
+      line-height: 1.3;
+      text-align: center;
+      white-space: pre-wrap;
+    }
+    .public-ip-details { display: grid; gap: 8px; padding: 16px 18px 4px; }
+    .public-ip-details p { margin: 0; color: var(--muted); font-size: 14px; }
+    .public-ip-details strong { color: inherit; font-weight: 600; }
+    .public-ip-note { padding: 0 18px 8px; }
     .json-key { color: #1d4ed8; }
     .json-string { color: #167347; }
     .json-number { color: #a1480a; }
@@ -930,11 +946,16 @@
             <div class="panel-heading">
               <div>
                 <div class="panel-title" id="public-ip-title">公開 IP 位址</div>
-                <div class="panel-caption">查詢時會連線至 ipify.org；該服務會收到你的公開 IP。</div>
+                <div class="panel-caption">查詢時會連線至 ipwho.is；該服務會收到你的公開 IP。</div>
               </div>
               <button class="button" id="public-ip-copy" type="button" disabled>複製</button>
             </div>
-            <pre class="output empty" id="public-ip-output" aria-label="公開 IP 查詢結果" aria-live="polite">按下「查詢」後顯示</pre>
+            <pre class="output empty public-ip-output" id="public-ip-output" aria-label="公開 IP 查詢結果" aria-live="polite">按下「查詢」後顯示</pre>
+            <div class="public-ip-details" aria-live="polite">
+              <p><strong>國家：</strong><span id="public-ip-country">按下「查詢」後顯示</span></p>
+              <p><strong>城市：</strong><span id="public-ip-city">按下「查詢」後顯示</span></p>
+            </div>
+            <p class="panel-caption public-ip-note">位置依 IP 推估，可能不精確；VPN 或代理連線可能顯示其出口位置。</p>
             <div class="aes-actions">
               <button class="button button-primary" id="public-ip-lookup" type="button">查詢</button>
             </div>
@@ -1390,6 +1411,8 @@
     const publicIpLookupButton = document.getElementById("public-ip-lookup");
     const publicIpCopyButton = document.getElementById("public-ip-copy");
     const publicIpOutput = document.getElementById("public-ip-output");
+    const publicIpCountry = document.getElementById("public-ip-country");
+    const publicIpCity = document.getElementById("public-ip-city");
     const publicIpError = document.getElementById("public-ip-error");
     let publicIpResult = "";
 
@@ -1402,15 +1425,22 @@
       publicIpResult = "";
       publicIpOutput.textContent = "查詢中…";
       publicIpOutput.classList.remove("empty");
+      publicIpCountry.textContent = "查詢中…";
+      publicIpCity.textContent = "查詢中…";
 
       try {
-        publicIpResult = await window.lumatekPublicIp.lookup();
+        const result = await window.lumatekPublicIp.lookup();
+        publicIpResult = result.ip;
         publicIpOutput.textContent = publicIpResult;
+        publicIpCountry.textContent = result.country || "無法判定";
+        publicIpCity.textContent = result.city || "無法判定";
         publicIpCopyButton.disabled = false;
       } catch (error) {
         console.error("公開 IP 查詢失敗：", error);
         publicIpOutput.textContent = "查詢失敗";
         publicIpOutput.classList.add("empty");
+        publicIpCountry.textContent = "—";
+        publicIpCity.textContent = "—";
         publicIpError.textContent = error instanceof Error && error.name === "AbortError"
           ? "查詢逾時，請稍後重試。"
           : error instanceof TypeError

@@ -4,19 +4,28 @@
     const timeout = root.setTimeout(() => controller.abort(), 10000);
 
     try {
-      const response = await fetchImpl("https://api64.ipify.org?format=json", {
+      const response = await fetchImpl("https://ipwho.is/", {
         cache: "no-store",
         signal: controller.signal
       });
       if (!response.ok) {
-        throw new Error(`公開 IP 查詢服務回應錯誤（HTTP ${response.status}）。`);
+        throw new Error(`IP 查詢服務回應錯誤（HTTP ${response.status}）。`);
       }
 
       const data = await response.json();
-      if (!data || typeof data.ip !== "string" || data.ip.trim() === "") {
-        throw new Error("公開 IP 查詢服務回傳格式不正確。");
+      if (!data || data.success !== true) {
+        const detail = data && typeof data.message === "string" ? `：${data.message}` : "。";
+        throw new Error(`IP 查詢服務失敗${detail}`);
       }
-      return data.ip.trim();
+      if (typeof data.ip !== "string" || data.ip.trim() === "") {
+        throw new Error("IP 查詢服務回傳格式不正確。");
+      }
+
+      return {
+        ip: data.ip.trim(),
+        country: typeof data.country === "string" ? data.country.trim() : "",
+        city: typeof data.city === "string" ? data.city.trim() : ""
+      };
     } finally {
       root.clearTimeout(timeout);
     }
